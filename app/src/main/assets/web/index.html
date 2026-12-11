@@ -557,10 +557,14 @@ function newSim(i,keepSet){
 }
 /* ---------- three.js : scène ---------- */
 const canvas=$('#c');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+// qualité graphique : auto (selon l'appareil, puis abaissée si l'image saccade), haute, moyenne, basse
+const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+const GP={haute:{dpr:1.75,aa:true,sh:2048,soft:true,refl:1024,skip:1,grid:200,fx:1},moyenne:{dpr:1.25,aa:false,sh:1024,soft:false,refl:512,skip:2,grid:140,fx:0.7},basse:{dpr:1,aa:false,sh:0,soft:false,refl:256,skip:3,grid:100,fx:0.45}};
+let GQ=user.gfx&&user.gfx!=='auto'&&GP[user.gfx]?user.gfx:(GP[user.gfxAuto]?user.gfxAuto:(isTouch?'moyenne':'haute'));let GSKIP=GP[GQ].skip;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:GP[GQ].aa,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,GP[GQ].dpr));
 renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.6;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=GP[GQ].sh>0;renderer.shadowMap.type=GP[GQ].soft?THREE.PCFSoftShadowMap:THREE.PCFShadowMap;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(50,1,0.2,4000);camera.position.set(-30,22,30);
 const controls=new THREE.OrbitControls(camera,canvas);window.__cam={camera,get controls(){return controls;}};window.__T={get SCN(){return SCN;},newSim:(...q)=>newSim(...q),get user(){return user;},get S(){return S;},setCamMode:m=>{camMode=m;}};controls.enableDamping=true;controls.dampingFactor=0.08;controls.maxPolarAngle=86*D2R;controls.minDistance=5;controls.maxDistance=220;controls.enablePan=true;
@@ -587,7 +591,7 @@ gl_FragColor=vec4(col,c*hz);
 const clouds=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),cloudM());clouds.rotation.x=-Math.PI/2;clouds.position.y=700;clouds.frustumCulled=false;scene.add(clouds);
 const cloudsE=new THREE.Mesh(new THREE.PlaneGeometry(4000,4000),cloudM());cloudsE.rotation.x=-Math.PI/2;cloudsE.position.y=120;skyScene.add(cloudsE);
 // pluie
-const RN=window.innerWidth<700?1400:3000,rainP=new Float32Array(RN*6),rainB=new Float32Array(RN*3);
+const RN=Math.round((window.innerWidth<700?1400:3000)*GP[GQ].fx),rainP=new Float32Array(RN*6),rainB=new Float32Array(RN*3);
 for(let i=0;i<RN;i++){rainB[i*3]=(Math.random()-.5)*70;rainB[i*3+1]=Math.random()*30;rainB[i*3+2]=(Math.random()-.5)*70;}
 const rainG=new THREE.BufferGeometry();rainG.setAttribute('position',new THREE.BufferAttribute(rainP,3));
 const rainL=new THREE.LineSegments(rainG,new THREE.LineBasicMaterial({color:0xc8d4dc,transparent:true,opacity:0.35,depthWrite:false}));rainL.frustumCulled=false;scene.add(rainL);
@@ -600,7 +604,7 @@ let envRT=null;
 scene.fog=new THREE.Fog(0xb9cfd9,260,1600);
 
 const hemi=new THREE.HemisphereLight(0xcfe8ff,0x23404a,0.75);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xfff0d8,2.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+const sun=new THREE.DirectionalLight(0xfff0d8,2.4);sun.castShadow=GP[GQ].sh>0;sun.shadow.mapSize.set(GP[GQ].sh||1024,GP[GQ].sh||1024);
 const sc_=sun.shadow.camera;sc_.left=-45;sc_.right=45;sc_.top=45;sc_.bottom=-45;sc_.near=1;sc_.far=300;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.03;
 scene.add(sun,sun.target);
 function applySky(){const h=user.hour,e=58*Math.sin(Math.PI*(h-5.6)/15.2)*D2R,az=(95+(h-5.6)/15.2*170)*D2R;
@@ -637,11 +641,11 @@ const tGlow=new THREE.CanvasTexture(cvs(64,64,(g)=>{const gr=g.createRadialGradi
 
 const wn=new THREE.CanvasTexture(waterNormals());wn.wrapS=wn.wrapT=THREE.RepeatWrapping;
 // maillage d'eau dense près de la caméra, très étendu au loin
-function waterGeo(){const N=200,pos=[],uv=[],nor=[],idx=[];const f=t=>70*t+1930*Math.pow(t,5);
+function waterGeo(){const N=GP[GQ].grid,pos=[],uv=[],nor=[],idx=[];const f=t=>70*t+1930*Math.pow(t,5);
   for(let j=0;j<=N;j++){const yv=f(j/N*2-1);for(let i=0;i<=N;i++){pos.push(f(i/N*2-1),yv,0);uv.push(i/N,j/N);nor.push(0,0,1);}}
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const a=j*(N+1)+i;idx.push(a,a+1,a+N+1,a+1,a+N+2,a+N+1);}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setIndex(idx);return g;}
-const water=new THREE.Water(waterGeo(),{textureWidth:1024,textureHeight:1024,waterNormals:wn,sunDirection:sunDir.clone(),sunColor:0xfff4dc,waterColor:0x0b3f4c,distortionScale:2.2,fog:true});
+const water=new THREE.Water(waterGeo(),{textureWidth:GP[GQ].refl,textureHeight:GP[GQ].refl,waterNormals:wn,sunDirection:sunDir.clone(),sunColor:0xfff4dc,waterColor:0x0b3f4c,distortionScale:2.2,fog:true});
 water.rotation.x=-Math.PI/2;water.material.uniforms.size.value=6;water.receiveShadow=false;water.frustumCulled=false;
 {const U=water.material.uniforms;U.wA={value:[0,1,2,3,4,5,6,7].map(()=>new THREE.Vector4(1,0,1,0))};U.wQ={value:0.55};U.wT={value:0};U.chop={value:1};
  const m=water.material;
@@ -657,7 +661,9 @@ water.rotation.x=-Math.PI/2;water.material.uniforms.size.value=6;water.receiveSh
   .replace('vec3 surfaceNormal = normalize( noise.xzy * vec3( 1.5, 1.0, 1.5 ) );','vec3 nz0 = noise.xzy * vec3( 1.5, 1.0, 1.5 ); vec3 surfaceNormal = normalize( vec3( nz0.x*chop + vWN.x/vWN.y*nz0.y*1.4, nz0.y, nz0.z*chop + vWN.z/vWN.y*nz0.y*1.4 ) );')
   .replace('vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;','vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor + vec3(0.03,0.16,0.15) * clamp(worldPosition.y*5.0+0.3,0.0,1.0) * max(0.0,dot(sunDirection,vec3(0.0,1.0,0.0)));');
 }
-scene.add(water);applySky();
+scene.add(water);
+// reflet de l'eau recalculé une image sur 2 ou 3 en qualité moyenne ou basse
+{const ob=water.onBeforeRender;let fc=0;water.onBeforeRender=function(...a){if(fc++%GSKIP===0)ob.apply(this,a);};}applySky();
 // même fonction de houle côté JavaScript (flottaison des bateaux)
 const WAV=[];let waveT=0;
 let seaFetch=1500,seaShelter=0.35;
@@ -1197,7 +1203,7 @@ function ropeGeo(a,b,sag){const A=new THREE.Vector3(...a),Bv=new THREE.Vector3(.
 function addStaticRope(a,b){const d=Math.hypot(a[0]-b[0],a[2]-b[2]);const m=new THREE.Mesh(ropeGeo([a[0],a[1],-a[2]],[b[0],b[1],-b[2]],d*0.06),mRope);m.castShadow=true;world.add(m);}
 
 /* ---------- particules : écume et débris de surface ---------- */
-let foam,flecks;const FN=1400,KF=700;
+let foam,flecks;const FN=Math.round(1400*GP[GQ].fx),KF=Math.round(700*GP[GQ].fx);
 function initParticles(){
   const mk=(n,size,color,blend,map)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(n*3),3));
     const p=new THREE.Points(g,new THREE.PointsMaterial({size,map,vertexColors:true,transparent:true,depthWrite:false,blending:blend,sizeAttenuation:true}));p.frustumCulled=false;world.add(p);return p;};
@@ -1519,6 +1525,7 @@ function settings(){const st=S.set;const seg=(id,opts,v)=>`<div class="seg" id="
   <div class="fs"><label for="sWk">Force du vent</label><input type="range" id="sWk" min="0" max="30" step="1" value="${st.windKn}"><output id="oWk"></output></div>
   <div class="fs"><label for="sCd">Courant, allant vers</label><input type="range" id="sCd" min="0" max="355" step="5" value="${st.curDir}"><output id="oCd"></output></div>
   <div class="fs"><label for="sCk">Force du courant</label><input type="range" id="sCk" min="0" max="3" step="0.1" value="${st.curKn}"><output id="oCk"></output></div>
+  <div class="fs"><span>Graphismes</span>${seg('sQ',[['auto','Auto'],['haute','Haute'],['moyenne','Moyenne'],['basse','Basse']],user.gfx||'auto')}<span class="lab">${GQ}</span></div>
   <div class="fs"><span>Rafales</span>${seg('sG',[[1,'Oui'],[0,'Non']],user.gusts?1:0)}<span></span></div>
   <h3>Ciel</h3>
   <div class="fs"><label for="sHr">Heure</label><input type="range" id="sHr" min="5.6" max="20.6" step="0.1" value="${user.hour}"><output id="oHr"></output></div>
@@ -1544,7 +1551,7 @@ function settings(){const st=S.set;const seg=(id,opts,v)=>`<div class="seg" id="
   ['#sWd','#sWk','#sCd','#sCk'].forEach(id=>$(id).oninput=sync);sync();
   mBox.querySelectorAll('.seg').forEach(sg=>sg.onclick=e=>{const b=e.target.closest('button');if(!b)return;sg.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');});
   const sv=id=>$(id+' .on').dataset.v;
-  $('#apply').onclick=()=>{user.swH=+$('#sSw').value;user.swT=+$('#sSt').value;user.swDir=+$('#sSd').value;user.hour=+$('#sHr').value;user.cloud=+$('#sCl').value;user.rain=+$('#sRn').value;applySky();user.L=AMZ_L;user.hand=+sv('#sH');user.drive=sv('#sD');user.rudder=sv('#sR');user.bow=sv('#sT')==='1';user.stern=sv('#sP')==='1';user.keel=sv('#sK');user.gusts=sv('#sG')==='1';store.set('user',user);
+  $('#apply').onclick=()=>{user.swH=+$('#sSw').value;user.swT=+$('#sSt').value;user.swDir=+$('#sSd').value;user.hour=+$('#sHr').value;user.cloud=+$('#sCl').value;user.rain=+$('#sRn').value;applySky();user.L=AMZ_L;user.hand=+sv('#sH');{const q=sv('#sQ');if(q!==(user.gfx||'auto')){user.gfx=q;delete user.gfxAuto;store.set('user',user);setTimeout(()=>location.reload(),200);}}user.drive=sv('#sD');user.rudder=sv('#sR');user.bow=sv('#sT')==='1';user.stern=sv('#sP')==='1';user.keel=sv('#sK');user.gusts=sv('#sG')==='1';store.set('user',user);
     const ns={windDir:+$('#sWd').value,windKn:+$('#sWk').value,curDir:+$('#sCd').value,curKn:+$('#sCk').value};newSim(cur,true);Object.assign(S.set,ns);setWaves(S.set.windDir,S.set.windKn);
     const c0=curAt(S,S.b.x,S.b.y),ax=axes(S.b.psi),st=S.W.start;S.b.vx=c0[0]+ax.f[0]*st.stw;S.b.vy=c0[1]+ax.f[1]*st.stw;closeM();};
   $('#cancel').onclick=closeM;}
@@ -1613,11 +1620,17 @@ function initSteppers(){document.querySelectorAll('#sailP input[type=range]').fo
   const end=()=>{if(arm){clearTimeout(arm.t);gd.classList.remove('armed');arm=null;}};for(const ev of ['pointerup','pointercancel'])gd.addEventListener(ev,end);});}
 initSteppers();
 let last=performance.now(),acc=0,hudT=0;
+let fpsN=0,fpsT0=0,playT0=0;
+function gfxMonitor(){if((user.gfx&&user.gfx!=='auto')||GQ==='basse')return;if(paused||!S){playT0=0;return;}const now=performance.now();
+  if(!playT0||now-playT0<5000){if(!playT0)playT0=now;fpsT0=now;fpsN=0;return;}fpsN++;const el=(now-fpsT0)/1000;if(el<3)return;const fps=fpsN/el;fpsT0=now;fpsN=0;
+  if(fps<27){GQ=GQ==='haute'?'moyenne':'basse';const p=GP[GQ];renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,p.dpr));resize();GSKIP=p.skip;if(!p.sh)sun.castShadow=false;
+    user.gfxAuto=GQ;store.set('user',user);playT0=now;toast('Qualité graphique abaissée ('+GQ+') pour garder la fluidité');}}
 function loop(now){requestAnimationFrame(loop);let dt=Math.min(0.05,(now-last)/1000);last=now;const t=now/1000;
   if(!paused&&S){const h=1/240;acc+=dt*timeScale;let n=0;while(acc>=h&&n<40){simStep(S,h);acc-=h;n++;}S.time+=dt;
     if(S.goal&&!S.done){if(S.goal(S)){S.hold+=dt;$('#hold').style.display='block';$('#hold').textContent='Position tenue… '+Math.min(2,S.hold).toFixed(1)+' s';if(S.hold>=2){S.done=true;$('#hold').style.display='none';result(true,"Bateau en place, bien amarré.");}}
       else{S.hold=0;$('#hold').style.display='none';}
       if(S.dmg>=3&&!S.done){S.done=true;result(false,"Trois gros chocs : la coque a souffert. Réduisez la vitesse d'approche : au port, on n'arrive jamais plus vite qu'on ne voudrait toucher.");}}}
+  gfxMonitor();
   cloudU.uTime.value+=dt;if(S&&S.wind){cloudU.uWind.value.set(S.wind.vx,-S.wind.vy);updRain(dt,S.wind.vx,-S.wind.vy);}clouds.position.x=camera.position.x;clouds.position.z=camera.position.z;
   waveT+=dt;water.material.uniforms.wT.value=waveT;water.material.uniforms.time.value+=dt*(0.5+(S?S.set.windKn:8)/25);water.position.set(Math.round(controls.target.x/4)*4,0,Math.round(controls.target.z/4)*4);
   if(S&&S.crewAshore&&!S.crewWarn&&!paused&&dockGap()>5){S.crewWarn=true;toast("Équipier resté à terre ! Revenez le chercher au quai",1);}
