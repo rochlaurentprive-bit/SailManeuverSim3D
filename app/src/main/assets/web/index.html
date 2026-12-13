@@ -115,6 +115,7 @@ button{font:inherit;color:inherit}
 @media(max-height:500px) and (orientation:landscape){#ttl{display:none}.in.hx{display:none}#mini{width:104px;height:104px}#wdial{left:calc(max(10px,env(safe-area-inset-left)) + 104px);top:auto;bottom:max(10px,env(safe-area-inset-bottom));width:104px;height:104px}#deck{bottom:max(10px,env(safe-area-inset-bottom))!important}#helm{right:calc(max(10px,env(safe-area-inset-right)) + 136px);width:min(300px,calc(100vw - 390px))}#dSvg{height:calc(100vh - 270px);min-height:80px}#thrT{height:clamp(100px,calc(100vh - 215px),230px)}}
 #dSvg .fd{fill:#1d3a8a;stroke:#9ab4ff}#dSvg .fb{fill:#f0f0ea;stroke:#fff}#dSvg .fe{fill:none;stroke:rgba(255,255,255,.45);stroke-dasharray:2 2}#dSvg .hit{fill:transparent}#dSvg .fs.act{cursor:pointer}
 #crewB{height:30px;font-size:11px;padding:0 4px;line-height:1.1}#crewB.on{background:rgba(47,210,122,.3);border-color:var(--td)}
+#dType{display:none;grid-template-columns:1fr 1fr;gap:3px}#dType button{height:28px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.06);font:600 11px Barlow;cursor:pointer}#dType button.on{background:#e8eef2;color:#13242e}
 #dSides{display:none;grid-template-columns:18px 1fr 1fr;gap:3px;align-items:center;font:700 11px Barlow}
 #dSides button{height:26px;border-radius:7px;border:1px solid var(--line);background:rgba(255,255,255,.06);font:600 11px Barlow;cursor:pointer}
 #dSides button.on{background:var(--acc);color:#1b0b00}
@@ -123,8 +124,12 @@ button{font:inherit;color:inherit}
 #pop .x{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:rgba(255,255,255,.06);cursor:pointer}
 #pop .pt{font-size:12px;color:var(--mute);margin:2px 0 6px}
 #pop .pr{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px}#pop .pr3{display:grid;gap:5px}
+#pop{max-height:calc(100vh - 20px);overflow:auto}#pop.pick{width:290px}#pop .pl{border-top:1px solid var(--line);padding-top:6px;margin-top:6px}#pop .pn{font:600 13px Barlow}
+#pop .pr4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#pop .pr4 .sb{height:34px;padding:0 2px;font-size:12px}#pop .add{width:100%;margin-top:8px;height:38px}
+#pop .pk{display:grid;gap:4px}#pop .pkb{display:grid;grid-template-columns:26px 1fr;gap:8px;align-items:center;text-align:left;padding:6px 8px;border-radius:9px;border:1px solid var(--line);background:rgba(47,210,122,.1);cursor:pointer;font:400 12px/1.25 Barlow;color:var(--ink)}
+#pop .pkb i{font-style:normal;width:24px;height:24px;border-radius:50%;background:#2fd27a;color:#06210f;display:grid;place-items:center;font:700 13px Barlow}#pop .pkb small{display:block;color:var(--mute);font-size:11px}#pop .pkb.no{background:rgba(255,255,255,.03);opacity:.7}#pop .pkb.no i{background:#7d8a93;color:#fff}
 #pop .sb{height:36px}#pop .sb.warn{border-color:#ff8f8f;color:#ffb4a0}
-@media(max-width:560px){#deck{width:116px}#dHead button{font-size:9.5px}#pop{width:min(240px,calc(100vw - 20px))}}
+@media(max-width:560px){#deck{width:116px}#dHead button{font-size:9.5px}#pop,#pop.pick{width:min(290px,calc(100vw - 20px))}}
 .bdc{color:#ff8f8f}.tdc{color:#6fe6a4}
 </style>
 <div id="thr" class="g">
@@ -138,6 +143,7 @@ button{font:inherit;color:inherit}
   <div id="dHead"><button id="dTabL" class="on">Amarres</button><button id="dTabF">Défenses</button><button id="dMin" aria-label="Réduire">–</button></div>
   <svg id="dSvg" viewBox="-4 -2 128 250"></svg>
   <button id="crewB" class="sb">Équipier à bord</button>
+  <div id="dType"><button data-t="boudin" class="on">Cylindre</button><button data-t="boule">Boule</button></div>
   <div id="dSides"><span>Bd</span><button data-s="Bd" data-v="haut">Haut</button><button data-s="Bd" data-v="bas">Bas</button><span>Td</span><button data-s="Td" data-v="haut">Haut</button><button data-s="Td" data-v="bas">Bas</button></div>
 </div>
 <div id="pop" class="g"></div>
@@ -1357,35 +1363,51 @@ function lineName(ln){const bp=S.bp,c=ln.cleat;const rel=w2b(S.b,[ln.bx,ln.by]);
   if(c==='AV')return dir==='ar'?'Garde avant':'Pointe avant';if(c==='AB'||c==='AT')return dir==='av'?'Garde arrière':'Pointe arrière';
   return dir==='ar'?'Garde de milieu ↓':dir==='av'?'Garde de milieu ↑':'Traversier';}
 let lassoCD=0;
-function passLine(cl,dir){
-  if(S.lines.some(l=>l.cleat===cl))return;
-  const bp=S.bp,pc=bp.cleats[cl],wp=b2w(S.b,pc);const v=pointVel(S.b,pc);const spd=Math.hypot(v[0],v[1]);
-  if(performance.now()<lassoCD){toast("L'équipier relove l'amarre…");return;}
-  let best=null,bd=1e9,why='';
-  for(const bo of S.bol){let d=Math.hypot(bo.x-wp[0],bo.y-wp[1]),ok=false;
-    if(bo.kind==='pendille'){if(cl!=='AV')continue;const st=b2w(S.b,[-bp.L/2,0]);ok=Math.hypot(st[0]-bo.px,st[1]-bo.py)<3.5;if(!ok)why="Pendille : amenez d'abord l'arrière contre le quai pour la récupérer";d=0;}
-    else if(bo.kind==='bouee'){if(cl!=='AV')continue;ok=d<=3.2;}
-    else if(bo.kind==='pile'||bo.duc)ok=d<=3.6;
-    else ok=S.crewAshore?d<=12:d<=3.6;
-    if(!ok)continue;
-    if(dir&&bo.kind!=='pendille'&&bo.kind!=='bouee'){const rel=w2b(S.b,[bo.x,bo.y]);const dx=rel[0]-pc[0];const dd=dx>1.2?'av':dx<-1.2?'ar':'tr';if(dd!==dir)continue;}
-    if(d<bd){bd=d;best=bo;}}
-  if(!best){toast(why||(S.crewAshore?"Aucun point d'amarrage dans cette direction à portée d'amarre":"Hors de portée depuis le bord (3,5 m max au lancer). Débarquez un équipier ou rapprochez-vous"));return;}
-  if(spd>0.6){toast("Trop rapide : on ne passe pas une amarre à plus d'un nœud");return;}
-  const lasso=!S.crewAshore&&bd>2.2&&best.kind!=='pendille';
-  if(lasso&&Math.random()>1-(bd-2.2)/1.4*0.55){lassoCD=performance.now()+1500;toast("Raté ! Le lancer a manqué "+(best.kind==='pile'?'le pieu':'le taquet')+", réessayez");return;}
-  const d=Math.hypot(best.x-wp[0],best.y-wp[1]);
-  const ln={cleat:cl,bx:best.x,by:best.y,bo:best,len:d+(best.kind==='pendille'?0.5:0.25),T:0,act:0,belayT:2.5,dbl:best.kind==='bouee'||best.kind==='pendille'};
-  S.lines.push(ln);toast(lineName(ln)+(lasso?' capelée au lancer':' passée')+' — tenue à la main, tournage en cours');renderLines();
-}
-function releaseLine(cl){const i=S.lines.findIndex(l=>l.cleat===cl);if(i<0)return;const ln=S.lines[i];const wp=b2w(S.b,S.bp.cleats[cl]);
+const MAXL=2;// deux amarres au plus par taquet (ex. avant vers bâbord et vers tribord)
+function boLabel(bo){if(bo.label)return bo.label;let l;
+  if(bo.kind==='bollard')l=bo.duc?"Bollard du duc d'albe":'Bollard du quai';
+  else if(bo.kind==='cleat'){let fin=false;for(const ob of S.obs){if(ob.kind!=='ponton')continue;const xs=ob.poly.map(p=>p[0]),ys=ob.poly.map(p=>p[1]);const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+      if(Math.min(x1-x0,y1-y0)<1.2&&bo.x>x0-0.8&&bo.x<x1+0.8&&bo.y>y0-0.8&&bo.y<y1+0.8){fin=true;break;}}l=fin?'Taquet du catway':'Taquet du ponton';}
+  else l=({pile:'Pieu',bouee:'Bouée',pendille:'Pendille'})[bo.kind]||"Point d'amarrage";
+  return bo.label=l;}
+const boPos=bo=>bo.kind==='pendille'?[bo.px,bo.py]:[bo.x,bo.y];
+function relDesc(bo){const rel=w2b(S.b,boPos(bo)),L=S.bp.L;const side=rel[1]>0.6?'tribord':rel[1]<-0.6?'bâbord':'';const fa=rel[0]>0.35*L?'avant':rel[0]<-0.35*L?'arrière':'';
+  return fa?(fa+(side?' '+side:'')):(side?'travers '+side:'dans l’axe');}
+function reach(cl,bo){const bp=S.bp,wp=b2w(S.b,bp.cleats[cl]);const d=Math.hypot(bo.x-wp[0],bo.y-wp[1]);
+  if(bo.kind==='pendille'){if(cl!=='AV')return {ok:false,why:'au taquet avant seulement'};const st=b2w(S.b,[-bp.L/2,0]);const ok=Math.hypot(st[0]-bo.px,st[1]-bo.py)<3.5;return {ok,mode:'main',why:ok?'':"arrière d'abord contre le quai"};}
+  if(bo.kind==='bouee'){if(cl!=='AV')return {ok:false,why:'au taquet avant seulement'};return d<=3.2?{ok:true,mode:d<=2.2?'main':'gaffe'}:{ok:false,why:'trop loin'};}
+  if(d<=2.2)return {ok:true,mode:'main'};if(d<=3.6)return {ok:true,mode:'lancer'};
+  if(S.crewAshore&&!(bo.kind==='pile'||bo.duc)&&d<=12)return {ok:true,mode:'equipier'};
+  return {ok:false,why:(bo.kind==='pile'||bo.duc)?'trop loin pour le lancer':S.crewAshore?'trop loin':'équipier à terre requis'};}
+function candidates(cl){const wp=b2w(S.b,S.bp.cleats[cl]);
+  return S.bol.map(bo=>{const q=boPos(bo);return Object.assign({bo,dd:Math.hypot(q[0]-wp[0],q[1]-wp[1])},reach(cl,bo));})
+   .filter(c=>c.dd<15&&!S.lines.some(l=>l.cleat===cl&&l.bo===c.bo)&&!(c.bo.kind==='pendille'&&cl!=='AV')&&!(c.bo.kind==='bouee'&&cl!=='AV'))
+   .sort((a,b)=>(b.ok-a.ok)||(a.dd-b.dd)).slice(0,7);}
+function passLineTo(cl,bo){
+  if(S.lines.filter(l=>l.cleat===cl).length>=MAXL){toast('Deux amarres au plus sur ce taquet');return false;}
+  const bp=S.bp,pc=bp.cleats[cl],wp=b2w(S.b,pc);const v=pointVel(S.b,pc);
+  if(performance.now()<lassoCD){toast("L'équipier relove l'amarre…");return false;}
+  const r=reach(cl,bo);if(!r.ok){toast(boLabel(bo)+' : '+r.why);return false;}
+  if(Math.hypot(v[0],v[1])>0.6){toast("Trop rapide : on ne passe pas une amarre à plus d'un nœud");return false;}
+  const d=Math.hypot(bo.x-wp[0],bo.y-wp[1]);
+  if(r.mode==='lancer'&&Math.random()>1-(d-2.2)/1.4*0.55){lassoCD=performance.now()+1500;toast("Raté ! Le lancer a manqué "+(bo.kind==='pile'?'le pieu':bo.kind==='cleat'?'le taquet':'le bollard')+", réessayez");return false;}
+  const ln={cleat:cl,bx:bo.x,by:bo.y,bo,len:d+(bo.kind==='pendille'?0.5:0.25),T:0,act:0,belayT:2.5,dbl:bo.kind==='bouee'||bo.kind==='pendille'};
+  S.lines.push(ln);toast(lineName(ln)+' sur '+boLabel(bo).toLowerCase()+(r.mode==='lancer'?' (capelée au lancer)':'')+' — tenue à la main, tournage en cours');renderLines();return true;}
+function passLine(cl){const c=candidates(cl).find(c=>c.ok);if(!c){toast(S.crewAshore?"Aucun point d'amarrage à portée":"Hors de portée depuis le bord (3,5 m max au lancer). Débarquez un équipier ou rapprochez-vous");return;}passLineTo(cl,c.bo);}
+function releaseLine(ln){const i=S.lines.indexOf(ln);if(i<0)return;const wp=b2w(S.b,S.bp.cleats[ln.cleat]);
   if(!(ln.dbl||S.crewAshore||Math.hypot(ln.bx-wp[0],ln.by-wp[1])<=2.2)){toast("Impossible depuis le bord : l'amarre est tournée à terre. Débarquez l'équipier, ou mettez-la en double avant de partir",1);return;}
   S.lines.splice(i,1);toast(lineName(ln)+' larguée'+(ln.dbl&&!S.crewAshore?' (rentrée par le bord)':''));renderLines();}
-function doubleLine(cl){const ln=S.lines.find(l=>l.cleat===cl);if(!ln)return;const wp=b2w(S.b,S.bp.cleats[cl]);
+function doubleLine(ln){const wp=b2w(S.b,S.bp.cleats[ln.cleat]);
   if(ln.dbl){ln.dbl=false;toast('Amarre en simple');renderLines();return;}
   if(!(S.crewAshore||Math.hypot(ln.bx-wp[0],ln.by-wp[1])<=2.2)){toast("Pour mettre en double, il faut un équipier à terre ou le point d'amarrage à portée de main");return;}
   ln.dbl=true;toast("Amarre en double : elle pourra être larguée depuis le bord");renderLines();}
-function tryLine(cl){if(S.lines.some(l=>l.cleat===cl))releaseLine(cl);else passLine(cl,null);}
+function tryLine(cl){const ls=S.lines.filter(l=>l.cleat===cl);if(ls.length)releaseLine(ls[ls.length-1]);else passLine(cl);}
+// repères numérotés en 3D sur les points d'amarrage proposés
+let tMarks=[];const markTex={};
+function markMat(n,ok){const k=n+(ok?'o':'x');if(markTex[k])return markTex[k];const t=new THREE.CanvasTexture(cvs(64,64,(g)=>{g.fillStyle=ok?'#2fd27a':'#7d8a93';g.beginPath();g.arc(32,32,28,0,6.3);g.fill();g.lineWidth=4;g.strokeStyle='#fff';g.stroke();g.fillStyle=ok?'#06210f':'#fff';g.font='700 34px Barlow,sans-serif';g.textAlign='center';g.fillText(String(n),32,44);}));
+  return markTex[k]=new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true});}
+function showTargets(list){clearTargets();list.forEach((c,i)=>{const q=boPos(c.bo);const sp=new THREE.Sprite(markMat(i+1,c.ok));sp.scale.set(1.1,1.1,1);sp.renderOrder=10;sp.position.set(q[0],(c.bo.h||0.5)+1.3,-q[1]);world.add(sp);tMarks.push(sp);});}
+function clearTargets(){tMarks.forEach(m=>world.remove(m));tMarks=[];}
 
 // défenses : 5 emplacements par bord + étrave + jupe
 const FSLOTS=[0.44,0.3,0.15,0,-0.15,-0.3,-0.45];
@@ -1408,8 +1430,9 @@ function buildFender3D(){if(!boatMesh)return;let g=boatMesh.userData.fg;if(g){g.
     let anchor;if(p.pos==='side'){anchor=new THREE.Vector3(p.sg*(p.hb-0.08*k),zdS(sp,p.x/bp.L+0.5)+0.5*k,-p.x);}
     else if(p.pos==='av')anchor=new THREE.Vector3(0,zdS(sp,1)+0.6*k,-(0.47*bp.L));else anchor=new THREE.Vector3(0,zdS(sp,0)+0.55*k,0.47*bp.L);
     const top=new THREE.Vector3(p.p[1],p.zc+p.r+(p.t==='boule'?0.02:0.12),-p.p[0]);g.add(new THREE.Mesh(rodG(top,anchor,0.006*k,4),mR));}}
-function cycleFender(id){const f=S.fend;const c=f.slots[id]||'';f.slots[id]=c===''?'boudin':c==='boudin'?'boule':'';computeFenders();renderLines();
-  const nm=({av:"Étrave",ar:"Tableau arrière"})[id]||((id.startsWith('td')?'Tribord':'Bâbord')+(id.endsWith('0')?', coin avant':id.endsWith(String(FSLOTS.length-1))?', coin arrière':''));toast(nm+' : '+(f.slots[id]||'aucune défense'));}
+let fType='boudin';
+function cycleFender(id){const f=S.fend;const c=f.slots[id]||'';f.slots[id]=c===fType?'':fType;computeFenders();renderLines();
+  const nm=({av:"Étrave",ar:"Tableau arrière"})[id]||((id.startsWith('td')?'Tribord':'Bâbord')+(id.endsWith('0')?', coin avant':id.endsWith(String(FSLOTS.length-1))?', coin arrière':''));toast(nm+' : '+(f.slots[id]==='boule'?'boule':f.slots[id]?'cylindre':'aucune défense'));}
 function defaultFend0(sc){const f={slots:{},hBd:'haut',hTd:'haut'};['bd','td'].forEach(s=>{f.slots[s+0]='boudin';f.slots[s+2]='boudin';f.slots[s+4]='boudin';});return f;}
 function computeFenders0(){const bp=S.bp,sp=ySpec(bp.L),k=bp.k,f=S.fend,pts=[];
   ['bd','td'].forEach(sd=>{const sg=sd==='td'?1:-1,high=(sd==='td'?f.hTd:f.hBd)==='haut';FSLOTS.forEach((xf,i)=>{const t=f.slots[sd+i];if(!t)return;const x=xf*bp.L,r=t==='boule'?0.24*k:0.11*k;
@@ -1445,34 +1468,43 @@ function renderLines(){const bp=S.bp,f=S.fend;const svg=$('#dSvg');
     h+=`<line x1="${x}" y1="${y}" x2="${x+Math.cos(ang)*30}" y2="${y+Math.sin(ang)*30}" class="ln" id="ln_${ln.cleat}"/>`;}
   svg.innerHTML=h;
   $('#crewB').textContent=S.crewAshore?'Équipier à terre · rembarquer':'Équipier à bord · débarquer';$('#crewB').classList.toggle('on',!!S.crewAshore);
-  $('#dSides').style.display=fm?'grid':'none';$('#crewB').style.display=fm?'none':'block';
+  $('#dSides').style.display=fm?'grid':'none';$('#dType').style.display=fm?'grid':'none';document.querySelectorAll('#dType [data-t]').forEach(b=>b.classList.toggle('on',b.dataset.t===fType));$('#crewB').style.display=fm?'none':'block';
   ['Bd','Td'].forEach(sd=>{document.querySelectorAll(`#dSides [data-s="${sd}"]`).forEach(b=>b.classList.toggle('on',b.dataset.v===f['h'+sd]));});
   $('#dTabL').classList.toggle('on',!fm);$('#dTabF').classList.toggle('on',fm);
   $('#rBow').style.display=S.set.bow?'grid':'none';$('#rSt').style.display=S.set.stern?'grid':'none';$('#rKeel').style.display=S.set.keel&&S.set.keel!=='fixe'?'grid':'none';
   if(popC)openPop(popC,true);placeLines();}
-function updateDeck(){for(const [c] of CLEATS){const g=document.getElementById('cl_'+c);if(!g)continue;const ln=S.lines.find(l=>l.cleat===c);const cb=g.querySelector('.cb');
-    cb.setAttribute('class','cb'+(ln?(ln.belayT>0?' hold':ln.T>3000?' hi':' on'):''));}
-  if(popC){const ln=S.lines.find(l=>l.cleat===popC);const t=$('#popT');if(t&&ln)t.textContent=(ln.belayT>0?'tenue à la main… ':'tournée · ')+(ln.T<20?'mou':Math.round(ln.T/9.81)+' kg')+(ln.dbl?' · en double':'');
-    if(performance.now()-popT>7000&&!S.lines.some(l=>l.act))closePop();}}
-function openPop(c,refresh){popC=c;if(!refresh)popT=performance.now();const ln=S.lines.find(l=>l.cleat===c);const p=$('#pop');
-  p.innerHTML=ln?`<div class="ph"><b>${CLEATN[c]} · ${lineName(ln)}</b><button class="x" id="popX">×</button></div><div class="pt" id="popT"></div>
-    <div class="pr"><button class="sb" data-h="1">Reprendre</button><button class="sb" data-h="-1">Choquer</button></div>
-    <div class="pr"><button class="sb" id="popD">${ln.dbl?'En simple':'Mettre en double'}</button><button class="sb warn" id="popL">Larguer</button></div>`
-   :`<div class="ph"><b>${CLEATN[c]} · passer une amarre</b><button class="x" id="popX">×</button></div><div class="pt">${S.crewAshore?"L'équipier à terre la tourne où vous voulez":"Depuis le bord : 3,5 m max au lancer"}</div>
-    <div class="pr3"><button class="sb" data-d="av">Vers l'avant</button><button class="sb" data-d="tr">En travers</button><button class="sb" data-d="ar">Vers l'arrière</button></div>`;
+function updateDeck(){for(const [c] of CLEATS){const g=document.getElementById('cl_'+c);if(!g)continue;const ls=S.lines.filter(l=>l.cleat===c);const cb=g.querySelector('.cb');
+    cb.setAttribute('class','cb'+(ls.length?(ls.some(l=>l.belayT>0)?' hold':ls.some(l=>l.T>3000)?' hi':' on'):''));const tx=g.querySelector('text');if(tx)tx.textContent=c+(ls.length>1?'²':'');}
+  if(popC){S.lines.filter(l=>l.cleat===popC).forEach((ln,k)=>{const t=document.getElementById('popT'+k);if(t)t.textContent=(ln.belayT>0?'tenue à la main… ':'tournée · ')+(ln.T<20?'mou':Math.round(ln.T/9.81)+' kg')+(ln.dbl?' · en double':'');});
+    if(performance.now()-popT>(popView==='pick'?15000:8000)&&!S.lines.some(l=>l.act))closePop();}}
+let popView='lines';
+function openPop(c,refresh,view){if(!refresh||view){popView=view||'lines';}popC=c;if(!refresh)popT=performance.now();const ls=S.lines.filter(l=>l.cleat===c);if(!ls.length)popView='pick';const p=$('#pop');
+  if(popView==='pick'){const list=candidates(c);showTargets(list);
+    p.innerHTML=`<div class="ph">${ls.length?'<button class="x" id="popB">‹</button>':''}<b>${CLEATN[c]} · sur quoi passer l'amarre ?</b><button class="x" id="popX">×</button></div>
+     <div class="pt">${S.crewAshore?"Équipier à terre : il peut la tourner sur tout le quai (12 m)":"Depuis le bord : à la main jusqu'à 2,2 m, au lancer jusqu'à 3,5 m"}</div>
+     <div class="pk">${list.length?list.map((x,k)=>`<button class="pkb${x.ok?'':' no'}" data-k="${k}"><i>${k+1}</i><span><b>${boLabel(x.bo)}</b> · ${relDesc(x.bo)}<small>${x.dd.toFixed(1).replace('.',',')} m · ${x.ok?({main:'à la main',lancer:'au lancer',gaffe:'à la gaffe',equipier:"par l'équipier"})[x.mode]:x.why}</small></span></button>`).join(''):'<div class="pt">Aucun point d’amarrage à moins de 15 m.</div>'}</div>`;
+    p.classList.add('pick');
+    p.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const x=list[+b.dataset.k];popT=performance.now();if(passLineTo(c,x.bo)){clearTargets();openPop(c,false,'lines');}});
+    const pb=$('#popB');if(pb)pb.onclick=()=>{clearTargets();openPop(c,false,'lines');};}
+  else{clearTargets();p.classList.remove('pick');
+    p.innerHTML=`<div class="ph"><b>Taquet ${CLEATN[c].toLowerCase()}</b><button class="x" id="popX">×</button></div>`+ls.map((ln,k)=>`<div class="pl"><div class="pn">${lineName(ln)} → ${boLabel(ln.bo).toLowerCase()}</div><div class="pt" id="popT${k}"></div>
+      <div class="pr4"><button class="sb" data-h="1" data-li="${k}">Repr.</button><button class="sb" data-h="-1" data-li="${k}">Choq.</button><button class="sb" data-dbl="${k}">${ln.dbl?'Simple':'Double'}</button><button class="sb warn" data-rel="${k}">Larg.</button></div></div>`).join('')
+      +(ls.length<MAXL?`<button class="sb add" id="popAdd">+ Passer ${ls.length?'une 2e amarre':'une amarre'}</button>`:'');
+    const pa=$('#popAdd');if(pa)pa.onclick=()=>{popT=performance.now();openPop(c,false,'pick');};
+    p.querySelectorAll('[data-rel]').forEach(b=>b.onclick=()=>{releaseLine(ls[+b.dataset.rel]);popT=performance.now();});
+    p.querySelectorAll('[data-dbl]').forEach(b=>b.onclick=()=>{doubleLine(ls[+b.dataset.dbl]);popT=performance.now();});
+    p.querySelectorAll('[data-h]').forEach(b=>b.addEventListener('pointerdown',()=>{const l=ls[+b.dataset.li];if(!l)return;l.act=+b.dataset.h;b.classList.add('dn');popT=performance.now();
+      const up=()=>{l.act=0;b.classList.remove('dn');popT=performance.now();window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);};window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);}));}
   p.style.display='block';const r=$('#deck').getBoundingClientRect();if(window.innerWidth<600){p.style.right=(window.innerWidth-r.right)+'px';p.style.bottom=(window.innerHeight-r.top+8)+'px';}else{p.style.right=(window.innerWidth-r.left+8)+'px';p.style.bottom=Math.max(10,window.innerHeight-r.bottom)+'px';}
-  $('#popX').onclick=closePop;p.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{passLine(c,b.dataset.d);popT=performance.now();});
-  const pl=$('#popL');if(pl)pl.onclick=()=>{releaseLine(c);popT=performance.now();};const pd=$('#popD');if(pd)pd.onclick=()=>{doubleLine(c);popT=performance.now();};
-  p.querySelectorAll('[data-h]').forEach(b=>b.addEventListener('pointerdown',()=>{const l=S.lines.find(q=>q.cleat===c);if(!l)return;l.act=+b.dataset.h;b.classList.add('dn');popT=performance.now();
-    const up=()=>{l.act=0;b.classList.remove('dn');popT=performance.now();window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);};window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);}));
-  updateDeck();}
-function closePop(){popC=null;$('#pop').style.display='none';}
+  $('#popX').onclick=closePop;updateDeck();}
+function closePop(){popC=null;popView='lines';clearTargets();$('#pop').style.display='none';}
 function placeLines(){const h=$('#helm').getBoundingClientRect();$('#deck').style.bottom=(window.innerHeight-h.top+8)+'px';}
 $('#dSvg').addEventListener('click',e=>{const c=e.target.closest('.cl');const fg=e.target.closest('.fs');
   if(deckMode==='L'&&c){popC===c.dataset.c?closePop():openPop(c.dataset.c);}else if(deckMode==='F'&&fg)cycleFender(fg.dataset.f);});
 $('#dTabL').onclick=()=>{deckMode='L';$('#deck').classList.remove('min');renderLines();};$('#dTabF').onclick=()=>{deckMode='F';closePop();$('#deck').classList.remove('min');renderLines();};
 $('#dMin').onclick=()=>{$('#deck').classList.toggle('min');closePop();};
 $('#crewB').onclick=crewToggle;
+document.querySelectorAll('#dType [data-t]').forEach(b=>b.onclick=()=>{fType=b.dataset.t;renderLines();toast('Touchez un emplacement pour poser une défense '+(fType==='boule'?'boule':'cylindrique (boudin)'));});
 document.querySelectorAll('#dSides [data-s]').forEach(b=>b.onclick=()=>{S.fend['h'+b.dataset.s]=b.dataset.v;computeFenders();renderLines();toast('Défenses '+(b.dataset.s==='Bd'?'bâbord':'tribord')+' en position '+(b.dataset.v==='haut'?'haute (quai, bateau voisin)':'basse (ponton, catway)'));});
 
 /* manette et barre */
@@ -1507,7 +1539,7 @@ const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 const condTxt=set=>`<div class="cond"><span>Vent ${set.windKn} nd du ${card(set.windDir)} (${set.windDir}°)</span><span>${set.curKn>0?`Courant ${set.curKn} nd vers ${card(set.curDir)}`:'Pas de courant'}</span><span>Hélice pas à ${set.hand>0?'droite':'gauche'}</span><span>${set.rudder==='bi'?'Bi-safran':'Mono-safran'}</span><span>${({fixe:'Quille fixe',deriveur:'Dérive relevable',relevable:'Quille relevable'})[set.keel||'fixe']}</span>${set.bow||set.stern?`<span>Propulseur${set.bow&&set.stern?'s étrave + poupe':set.bow?' d\u2019étrave':' de poupe'}</span>`:''}<span>Voilier ${user.L} m</span></div>`;
 function menu(){openM(`<h2>Manœuvres de port</h2><p>Simulateur de voilier au moteur et à la voile : vent, courant, effet de pas d'hélice, mono ou bi-safran, inertie, amarres, et désormais grand-voile et génois avec la même physique que le simulateur de voile 3D (portance, faseyement, gîte, empannage). Choisissez un exercice.</p>
   ${CATS.map((c,ci)=>`<h3>${c}</h3><div class="cards">${SCN.map((s,i)=>s.cat!==ci?'':`<button class="card" data-i="${i}"><b>${s.name}</b><span>${s.desc}</span><em>${s.par?stars(best[s.id]||0):''}</em><span class="lv">Difficulté ${'●'.repeat(s.lvl)}${'○'.repeat(5-s.lvl)}</span></button>`).join('')}</div>`).join('')}
-  <h3>Commandes</h3><ul><li>Manette à gauche : marche avant ou arrière. Passer de l'une à l'autre passe par le point mort, comme sur un vrai bateau.</li><li>Barre à droite (barre à roue) : en marche arrière, le bateau tourne du côté de la barre une fois qu'il a de l'erre.</li><li>Amarres : touchez un taquet sur le petit plan du bateau, puis choisissez la direction (vers l'avant, en travers, vers l'arrière). Depuis le bord, on passe une amarre au lancer jusqu'à 3,5 m, et le lancer peut rater. Avec un équipier débarqué, on peut l'amarrer partout sur le quai.</li><li>Une amarre fraîchement passée est d'abord tenue à la main (45 kg au plus, elle file au-delà) avant d'être tournée sur le taquet. Une amarre tournée à terre ne peut se larguer depuis le bord que si elle est en double.</li><li>Défenses : onglet Défenses du plan, touchez un emplacement (boudin, boule, rien) : 7 par bord dont les coins avant et arrière, plus l'étrave et le tableau arrière, et choisissez la hauteur par bord : haute pour un quai ou un voisin, basse pour un ponton ou un catway. Mal placées, la coque frotte.</li><li>Un doigt pour tourner la vue, deux pour zoomer et déplacer.</li></ul>
+  <h3>Commandes</h3><ul><li>Manette à gauche : marche avant ou arrière. Passer de l'une à l'autre passe par le point mort, comme sur un vrai bateau.</li><li>Barre à droite (barre à roue) : en marche arrière, le bateau tourne du côté de la barre une fois qu'il a de l'erre.</li><li>Amarres : touchez un taquet sur le petit plan du bateau, puis choisissez dans la liste le point sur lequel passer l'amarre (bollard, taquet du ponton ou du catway, pieu, duc d'albe, bouée) : chacun porte un numéro, repris en 3D au-dessus du point. Chaque taquet peut recevoir deux amarres, par exemple depuis l'avant vers bâbord et vers tribord. Depuis le bord, on passe une amarre au lancer jusqu'à 3,5 m, et le lancer peut rater. Avec un équipier débarqué, on peut l'amarrer partout sur le quai.</li><li>Une amarre fraîchement passée est d'abord tenue à la main (45 kg au plus, elle file au-delà) avant d'être tournée sur le taquet. Une amarre tournée à terre ne peut se larguer depuis le bord que si elle est en double.</li><li>Défenses : onglet Défenses du plan, touchez un emplacement (boudin, boule, rien) : 7 par bord dont les coins avant et arrière, plus l'étrave et le tableau arrière, et choisissez la hauteur par bord : haute pour un quai ou un voisin, basse pour un ponton ou un catway. Mal placées, la coque frotte.</li><li>Un doigt pour tourner la vue, deux pour zoomer et déplacer.</li></ul>
   <p class="keys">Voiles : E / Y = border / choquer la GV, U / J = border / choquer le génois. Clavier : flèches = gaz et barre, espace = point mort, C = barre droite, 1 à 5 = amarres, V = caméra, F = forces, P = pause, R = recommencer, I / O = propulseur d'étrave, K / L = propulseur de poupe, G = dérive ou quille.</p>
   <div class="row"><button class="qb" id="mSet">Réglages du bateau</button>${S&&S.time>0?'<button class="qb" id="mBack">Reprendre</button>':''}</div>`);
   mBox.querySelectorAll('.card').forEach(c=>c.onclick=()=>{newSim(+c.dataset.i);brief();});const s=$('#mSet');s.onclick=settings;const bk=$('#mBack');if(bk)bk.onclick=closeM;}
